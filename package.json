@@ -1,0 +1,22 @@
+{
+  "name": "git-royale",
+  "version": "1.0.0",
+  "description": "Git Royale - لعبة باتل رويال ثلاثية الأبعاد",
+  "main": "index.html",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "build:web": "rm -rf www && mkdir -p www/vendor && cp index.html www/ && cp vendor/three.module.min.js www/vendor/",
+    "serve": "python3 -m http.server 8000",
+    "cap:sync": "npx cap sync ios"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@capacitor/cli": "^8.7.1",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/ios": "^9.2.0",
+    "three": "^0.170.0"
+  },
+  "private": "true"
+}

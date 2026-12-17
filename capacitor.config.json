@@ -1,0 +1,10 @@
+{
+  "appId": "dev.gitroyale.app",
+  "appName": "Git Royale",
+  "webDir": "www",
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#05070d",
+    "limitsNavigationsToAppBoundDomains": false
+  }
+}
