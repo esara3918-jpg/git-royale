@@ -1,0 +1,20 @@
+# Fly.io config for the Git Royale multiplayer server.
+# Change `app` to a name that is free on Fly.io if this one is taken.
+app = 'git-royale'
+primary_region = 'fra'
+
+[build]
+
+[env]
+  PORT = '8080'
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = 'off'   # rooms live in memory, so the machine must stay up
+  auto_start_machines = true
+  min_machines_running = 1
+
+[[vm]]
+  size = 'shared-cpu-1x'
+  memory = '512mb'
