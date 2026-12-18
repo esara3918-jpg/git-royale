@@ -15,8 +15,8 @@
   "license": "ISC",
   "dependencies": {
     "@capacitor/cli": "^8.7.1",
-    "@capacitor/core": "^9.2.0",
-    "@capacitor/ios": "^9.2.0",
+    "@capacitor/core": "^8.7.1",
+    "@capacitor/ios": "^8.7.1",
     "three": "^0.170.0",
     "ws": "^8.23.3"
   },
