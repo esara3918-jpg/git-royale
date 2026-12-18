@@ -14,7 +14,9 @@ const TOTAL = 20;           // إجمالي المتسابقين في الجول
 const LOBBY_WAIT = 12;      // ثوانٍ قبل بدء الجولة بعد دخول أول لاعب
 const END_WAIT = 10;        // ثوانٍ عرض نتيجة الجولة
 const TICK = 0.05;          // 20 تحديث في الثانية للمحاكاة
-const GRACE = 5;            // ثوانٍ حماية في بداية الجولة (بلا ضرر)
+const GRACE = 5;
+const MIN_PLAYERS = 2;     // لا تبدأ الجولة إلا بلاعبين حقيقيين على الأقل
+const BOT_FILL = false;     // لا بوتات: اللعب بين لاعبين فقط            // ثوانٍ حماية في بداية الجولة (بلا ضرر)
 const SNAP_EVERY = 2;       // 10 لقطات في الثانية للعملاء
 const NAMES = ['Merge Conflict', 'Force Push', 'Detached HEAD', 'Rebase Ninja', 'Stash Pop', 'Cherry Pick', 'Null Pointer', 'Segfault', 'Hotfix Hero', 'Blame Game', 'Dangling Commit', 'Kernel Panic', 'Bug Hunter', 'Yak Shaver', 'Sudo Chad', 'Off-by-One', 'Race Condition', 'Dev Null', 'Tab vs Space'];
 
@@ -80,7 +82,7 @@ function startRound(room) {
   room.storm = newStorm();
   for (const e of [...room.ents.values()]) if (!e.human) room.ents.delete(e.id);
   const humans = [...room.ents.values()].length;
-  for (let i = 0; i < Math.max(0, TOTAL - humans); i++) {
+  for (let i = 0; BOT_FILL && i < Math.max(0, TOTAL - humans); i++) {
     const name = NAMES[i % NAMES.length] + (i >= NAMES.length ? ` ${i}` : '');
     const skin = SKIN_IDS[Math.floor(Math.random() * SKIN_IDS.length)];
     const b = newEnt(room, name, skin, false);
@@ -121,7 +123,7 @@ function checkWin(room) {
 function tickRoom(room, dt) {
   const humans = [...room.ents.values()].filter(e => e.human).length;
   if (room.phase === 'lobby') {
-    if (humans > 0) { room.timer -= dt; if (room.timer <= 0) startRound(room); }
+    if (humans >= MIN_PLAYERS) { room.timer -= dt; if (room.timer <= 0) startRound(room); }
     else room.timer = LOBBY_WAIT;
   } else if (room.phase === 'play') {
     if (humans === 0) { resetLobby(room); return; }   // لا توجد جولات بلا لاعبين
@@ -147,7 +149,7 @@ function sendSnap(room) {
   const st = room.storm;
   const P = PHASES[st.idx];
   const msg = {
-    t: 'snap', p: room.phase, r: room.roundId, tm: +room.timer.toFixed(2), al: aliveCount(room),
+    t: 'snap', p: room.phase, r: room.roundId, tm: room.phase === 'lobby' && [...room.ents.values()].filter(e => e.human).length < MIN_PLAYERS ? 0 : +room.timer.toFixed(2), al: aliveCount(room),
     st: { cx: st.cx, cz: st.cz, r: st.r, stage: st.stage, tm: +st.timer.toFixed(2), idx: st.idx, w: P ? P.wait : 0, d: P ? P.dur : 0, dps: st.dps },
     e: [...room.ents.values()].map(e => ({ id: e.id, n: e.name, s: e.skin, h: e.human ? 1 : 0, x: +e.x.toFixed(2), y: +e.y.toFixed(2), z: +e.z.toFixed(2), yaw: +e.yaw.toFixed(2), pitch: +e.pitch.toFixed(2), w: e.weapon, hp: Math.round(e.hp), sh: Math.round(e.shield), a: e.alive ? 1 : 0, ir: e.inRound ? 1 : 0, k: e.kills, am: e.ammo, rl: e.reloadT > 0 ? 1 : 0 })),
   };

@@ -214,7 +214,8 @@ let stormMesh = null, playerVis = null;
 let px = 0, py = 0, pz = 0, pvy = 0, ponGround = true, pyaw = 0, ppitch = 0.35;
 let running = false, localCool = 0, sendAcc = 0;
 const keys = {};
-const touch = { move: { id: -1, x0: 0, y0: 0, dx: 0, dy: 0 }, look: { id: -1, lx: 0, ly: 0 }, fire: -1 };
+const touch = { move: { id: -1, x0: 0, y0: 0, dx: 0, dy: 0 }, look: { id: -1, lx: 0, ly: 0 }, fireDown: false };
+let lastNoFire = 0;
 const mouse = { fire: false };
 let jumpQ = false, reloadQ = false;
 const pickupSent = {};
@@ -445,16 +446,9 @@ const joy = $('joy'), knob = $('knob');
 const btnAt = (x, y) => { const el = document.elementFromPoint(x, y); return el && el.closest ? el.closest('[data-btn]') : null; };
 addEventListener('touchstart', e => {
   if (!running) return;
+  if (e.target.closest && e.target.closest('[data-btn]')) return; // الأزرار لها معالجها الخاص
   e.preventDefault();
   for (const t of e.changedTouches) {
-    const b = btnAt(t.clientX, t.clientY);
-    if (b) {
-      const k = b.dataset.btn;
-      if (k === 'fire') touch.fire = t.identifier;
-      else if (k === 'jump') jumpQ = true;
-      else if (k === 'reload') reloadQ = true;
-      continue;
-    }
     if (t.clientX < innerWidth * 0.45 && touch.move.id < 0) {
       touch.move = { id: t.identifier, x0: t.clientX, y0: t.clientY, dx: 0, dy: 0 };
       joy.style.display = 'block'; joy.style.left = t.clientX + 'px'; joy.style.top = t.clientY + 'px';
@@ -483,11 +477,20 @@ function touchEnd(e) {
   for (const t of e.changedTouches) {
     if (t.identifier === touch.move.id) { touch.move = { id: -1, x0: 0, y0: 0, dx: 0, dy: 0 }; joy.style.display = 'none'; knob.style.transform = ''; }
     if (t.identifier === touch.look.id) touch.look = { id: -1, lx: 0, ly: 0 };
-    if (t.identifier === touch.fire) touch.fire = -1;
   }
 }
 addEventListener('touchend', touchEnd);
 addEventListener('touchcancel', touchEnd);
+
+// أزرار الجوال: pointer events مباشرة على الزر (أدق على iPad/iPhone)
+const fireBtn = $('b-fire');
+const releaseFire = () => { touch.fireDown = false; };
+fireBtn.addEventListener('pointerdown', e => { e.preventDefault(); fireBtn.setPointerCapture?.(e.pointerId); touch.fireDown = true; });
+fireBtn.addEventListener('pointerup', releaseFire);
+fireBtn.addEventListener('pointercancel', releaseFire);
+fireBtn.addEventListener('lostpointercapture', releaseFire);
+$('b-jump').addEventListener('pointerdown', e => { e.preventDefault(); jumpQ = true; });
+$('b-reload').addEventListener('pointerdown', e => { e.preventDefault(); reloadQ = true; });
 
 $('start').addEventListener('click', () => {
   try { actx = new (window.AudioContext || window.webkitAudioContext)(); actx.resume?.(); } catch (e) {}
@@ -585,7 +588,10 @@ function gameStep(dt) {
 
   // إطلاق النار: السيرفر هو الحكم، والعميل يطلب فقط
   localCool = Math.max(0, localCool - dt);
-  if ((mouse.fire || touch.fire >= 0) && me && me.a && me.ir && localCool <= 0 && phase === 'play' && me.am > 0 && !me.rl) {
+  if ((mouse.fire || touch.fireDown) && phase !== 'play' && performance.now() - lastNoFire > 1500) {
+    lastNoFire = performance.now(); showMsg(T('lobby_wait'), 1200);
+  }
+  if ((mouse.fire || touch.fireDown) && me && me.a && me.ir && localCool <= 0 && phase === 'play' && me.am > 0 && !me.rl) {
     localCool = W[me.w].rate;
     sendMsg({ t: 'shot', o: [camPos.x, camPos.y, camPos.z], d: [aim.x, aim.y, aim.z] });
   }
