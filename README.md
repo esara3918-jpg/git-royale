@@ -1,43 +1,47 @@
 # Git Royale
 
-لعبة باتل رويال ثلاثية الأبعاد تعمل في المتصفح (Three.js)، وتُبنى كتطبيق iOS بصيغة `.ipa`.
-الخريطة جزيرة بتضاريس وأشجار وصخور ومباني، ومعها حلقة عاصفة تضيق تدريجياً، و19 لاعباً آلياً.
+A multiplayer battle royale that runs in the browser (Three.js), with an iOS build via Capacitor.
 
-## التشغيل محلياً
+- **Multiplayer:** Node.js + WebSocket server. Each world is a room with up to 40 humans. Bots fill a round to 20 players.
+- **Four worlds:** Crystal Isle, Sandstone Ruins, Frostpeak Summit, Neon Metropolis. Each has its own terrain, sky, fog, and layout, generated from a fixed seed.
+- **Legendary characters:** 8 original characters in five rarity tiers. Legendary and mythic ones glow.
+- **Six languages:** English, Arabic (RTL), French, Spanish, German, Turkish.
+- **Server-authoritative combat:** hits, storm damage, pickups, and eliminations are decided on the server.
+
+## Run locally
 
 ```bash
 npm install
-npm run serve        # ثم افتح http://localhost:8000
+npm start          # open http://localhost:8080
 ```
 
-> يجب تشغيلها عبر خادم HTTP (وليس فتح الملف مباشرة) لأن الوحدات تُحمَّل كـ ES modules.
+The same server serves the game files and the WebSocket endpoint, so one process is enough.
 
-## الأدوات
+## Deploy
 
-| الإجراء | PC | الجوال |
+- **Server (required for multiplayer):** build the included `Dockerfile` and run it on any container host (Render, Fly.io, Railway, a VPS). It listens on `$PORT`.
+- **GitHub Pages:** `.github/workflows/pages.yml` publishes the client only. A visitor must paste your server address (`wss://…`) into the Server field, or open the page with `?server=wss://your-server`.
+- **iOS (.ipa):** `.github/workflows/ios-ipa.yml` builds an **unsigned** `.ipa` on macOS. You must re-sign it (Sideloadly, AltStore, or an Apple Developer certificate) before installing it on a device.
+
+## Controls
+
+| Action | PC | Mobile |
 |---|---|---|
-| الحركة | WASD / الأسهم | عصا الحركة (يسار الشاشة) |
-| النظر | الفأرة (بعد النقر لقفل المؤشر) | اسحب يمين الشاشة |
-| إطلاق النار | زر الفأرة الأيسر | زر النار |
-| القفز | Space | زر القفز |
-| إعادة التعبئة | R | زر الذخيرة |
+| Move | WASD / arrows | Left stick |
+| Look | Mouse (after click) | Drag on the right side |
+| Fire | Left click | FIRE button |
+| Jump | Space | JUMP button |
+| Reload | R | RELOAD button |
 
-## النشر على GitHub Pages
+## Project layout
 
-الملف `.github/workflows/pages.yml` ينشر الموقع تلقائياً عند الدفع إلى `main`.
-فعّل من الإعدادات: **Settings → Pages → Source: GitHub Actions**.
+- `index.html`: client (rendering, input, HUD, menus).
+- `shared/world.js`: world definitions, deterministic generation, movement, weapons, skins. Used by both client and server.
+- `i18n.js`: translations. To add a language, add an entry to `STRINGS` and `LANGS`.
+- `server/server.js`: rooms, rounds, storm, bots, combat, snapshots.
+- `vendor/three.module.min.js`: Three.js r170.
 
-## بناء تطبيق iOS (.ipa)
+## Limits
 
-الملف `.github/workflows/ios-ipa.yml` يبني نسخة iOS عبر Capacitor على macOS runner
-ويرفع الملف `GitRoyale-unsigned.ipa` كـ artifact (من تبويب Actions).
-
-- الحزمة **غير موقّعة**. لتثبيتها على جهاز حقيقي تحتاج إعادة توقيعها بحساب Apple
-  (مثلاً عبر Sideloadly أو AltStore)، أو توقيعها بشهادة Apple Developer.
-- لإنشاء ملف `.ipa` محلياً تحتاج macOS وXcode، ثم `npm run build:web && npx cap add ios && npx cap sync ios`.
-
-## البنية
-
-- `index.html`: كل منطق اللعبة والمشهد (ملف واحد).
-- `vendor/three.module.min.js`: مكتبة Three.js r170.
-- `www/`: ناتج `npm run build:web` الذي تستخدمه Capacitor.
+- Movement is trusted from the client (no server-side physics). Fine for friends, not for competitive play.
+- Not implemented yet: building, emotes, a cosmetics shop, accounts, and friends lists.

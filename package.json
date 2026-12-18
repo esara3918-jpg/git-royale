@@ -2,11 +2,12 @@
   "name": "git-royale",
   "version": "1.0.0",
   "description": "Git Royale - لعبة باتل رويال ثلاثية الأبعاد",
-  "main": "index.html",
+  "main": "server/server.js",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
-    "build:web": "rm -rf www && mkdir -p www/vendor && cp index.html www/ && cp vendor/three.module.min.js www/vendor/",
-    "serve": "python3 -m http.server 8000",
+    "build:web": "rm -rf www && mkdir -p www/vendor www/shared && cp index.html i18n.js www/ && cp shared/*.js www/shared/ && cp vendor/three.module.min.js www/vendor/",
+    "serve": "node server/server.js",
+    "start": "node server/server.js",
     "cap:sync": "npx cap sync ios"
   },
   "keywords": [],
@@ -16,7 +17,9 @@
     "@capacitor/cli": "^8.7.1",
     "@capacitor/core": "^9.2.0",
     "@capacitor/ios": "^9.2.0",
-    "three": "^0.170.0"
+    "three": "^0.170.0",
+    "ws": "^8.23.3"
   },
-  "private": "true"
+  "private": "true",
+  "type": "module"
 }
