@@ -186,7 +186,8 @@ function renderMenu() {
 }
 
 // عنوان السيرفر: من الرابط أو من نفس المصدر، وعلى GitHub Pages يُطلب يدوياً
-const defaultServer = params.get('server') || (location.hostname.endsWith('github.io') || location.protocol === 'file:' ? '' : location.origin);
+const nativeOrFile = /^(file|capacitor|ionic):$/.test(location.protocol);
+const defaultServer = params.get('server') || (location.hostname.endsWith('github.io') || nativeOrFile ? '' : location.origin);
 $('srv').value = defaultServer;
 const httpBase = () => $('srv').value.trim().replace(/^ws/, 'http').replace(/\/+$/, '');
 const wsBase = () => $('srv').value.trim().replace(/^http/, 'ws').replace(/\/+$/, '');
