@@ -270,7 +270,16 @@ function onMsg(m) {
     case 'hit': if (m.from === myId) hitFlash(); if (m.to === myId) hurtFlash(); break;
     case 'elim':
       addFeed(T('feed_elim', { by: m.byName || T('feed_storm'), victim: m.victimName }));
-      if (m.victim === myId) myPlace = m.place;
+      if (m.victim === myId) {
+        myPlace = m.place;
+        for (const k in keys) keys[k] = false;
+        mouse.fire = false; touch.fireDown = false; touch.move.dx = touch.move.dy = 0;
+        document.exitPointerLock?.();
+        $('end').classList.remove('hidden');
+        $('endT').textContent = T('lose_title');
+        $('endP').textContent = T('lose_sub', { place: m.place, n: myData ? myData.k : 0 });
+        endT = 0;
+      }
       break;
     case 'pickup': {
       const pm = pickupMeshes[m.id];
@@ -541,15 +550,17 @@ function updateHUD() {
 /* ---------- حلقة اللعب ---------- */
 function gameStep(dt) {
   const me = myData;
+  const dead = !!me && me.ir === 1 && me.a === 0;
   let f = (keys.w ? 1 : 0) - (keys.s ? 1 : 0), r = (keys.d ? 1 : 0) - (keys.a ? 1 : 0);
   f += -touch.move.dy; r += touch.move.dx;
   const L = Math.hypot(f, r); if (L > 1) { f /= L; r /= L; }
   const fx = Math.sin(pyaw), fz = Math.cos(pyaw), rx = -Math.cos(pyaw), rz = Math.sin(pyaw);
   const sp = 7 * (cfg.water && heightAt(cfg, px, pz) < -0.5 ? 0.5 : 1) * dt;
   const model = { x: px, z: pz };
-  moveEntity(cfg, gen.obstacles, model, (fx * f + rx * r) * sp, (fz * f + rz * r) * sp);
+  if (!dead) moveEntity(cfg, gen.obstacles, model, (fx * f + rx * r) * sp, (fz * f + rz * r) * sp);
   const moved = Math.hypot(model.x - px, model.z - pz);
   px = model.x; pz = model.z;
+  if (dead) { jumpQ = false; reloadQ = false; }
   if (jumpQ) { if (ponGround) { pvy = 11; ponGround = false; } jumpQ = false; }
   if (reloadQ) { sendMsg({ t: 'reload' }); reloadQ = false; }
   pvy -= 30 * dt; py += pvy * dt;
@@ -572,7 +583,7 @@ function gameStep(dt) {
   if ((mouse.fire || touch.fireDown) && phase !== 'play' && performance.now() - lastNoFire > 1500) {
     lastNoFire = performance.now(); showMsg(T('lobby_wait'), 1200);
   }
-  if ((mouse.fire || touch.fireDown) && me && me.a && me.ir && localCool <= 0 && phase === 'play' && me.am > 0 && !me.rl) {
+  if (!dead && (mouse.fire || touch.fireDown) && me && me.a && me.ir && localCool <= 0 && phase === 'play' && me.am > 0 && !me.rl) {
     localCool = W[me.w].rate;
     sendMsg({ t: 'shot', o: [camPos.x, camPos.y, camPos.z], d: [aim.x, aim.y, aim.z] });
   }
@@ -591,7 +602,7 @@ function gameStep(dt) {
 
   // إرسال الموقع 10 مرات في الثانية
   sendAcc += dt;
-  if (sendAcc >= 0.1) { sendAcc = 0; sendMsg({ t: 'state', x: px, y: py, z: pz, yaw: pyaw, pitch: ppitch }); }
+  if (sendAcc >= 0.1 && !dead) { sendAcc = 0; sendMsg({ t: 'state', x: px, y: py, z: pz, yaw: pyaw, pitch: ppitch }); }
 
   if (playerVis) {
     playerVis.group.position.set(px, py, pz);
