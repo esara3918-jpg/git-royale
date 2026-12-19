@@ -21,7 +21,7 @@ const SNAP_EVERY = 2;       // 10 لقطات في الثانية للعملاء
 const NAMES = ['Merge Conflict', 'Force Push', 'Detached HEAD', 'Rebase Ninja', 'Stash Pop', 'Cherry Pick', 'Null Pointer', 'Segfault', 'Hotfix Hero', 'Blame Game', 'Dangling Commit', 'Kernel Panic', 'Bug Hunter', 'Yak Shaver', 'Sudo Chad', 'Off-by-One', 'Race Condition', 'Dev Null', 'Tab vs Space'];
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png' };
-const ALLOWED = /^\/(index\.html|i18n\.js|shared\/[\w.-]+|vendor\/[\w.-]+)$/;
+const ALLOWED = /^\/(index\.html|i18n\.js|characters\.js|shared\/[\w.-]+|vendor\/[\w.-]+)$/;
 
 /* ---------- HTTP ---------- */
 const server = http.createServer((req, res) => {

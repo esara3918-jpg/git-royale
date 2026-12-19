@@ -105,6 +105,7 @@
     <div class="cards" id="worlds"></div>
 
     <h3 data-i18n="skin_label">Character</h3>
+    <div style="text-align:center"><canvas id="preview" style="width:360px;max-width:100%;aspect-ratio:360/280;border-radius:14px;background:radial-gradient(#26345f,#0b1022)"></canvas></div>
     <div class="cards" id="skins"></div>
 
     <h3 data-i18n="server_label">Server</h3>
@@ -128,6 +129,7 @@
 import * as THREE from './vendor/three.module.min.js';
 import { WORLDS, SKINS, SKIN_IDS, W, generate, heightAt, moveEntity } from './shared/world.js';
 import { LANGS, STRINGS } from './i18n.js';
+import { buildCharacter, animateRig } from './characters.js';
 
 /* ---------- أدوات ---------- */
 const $ = id => document.getElementById(id);
@@ -316,29 +318,7 @@ function applySnap(m) {
 }
 
 /* ---------- الشخصيات ---------- */
-function makeVisual(skinId) {
-  const S = SKINS[skinId] || SKINS.dune_warden;
-  const g = new THREE.Group();
-  const mat = c => new THREE.MeshLambertMaterial({ color: c });
-  const add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); g.add(o); return o; };
-  add(new THREE.BoxGeometry(0.75, 0.9, 0.45), mat(S.body), 0, 1.0, 0);
-  add(new THREE.BoxGeometry(0.78, 0.12, 0.48), mat(S.trim), 0, 0.6, 0);
-  add(new THREE.BoxGeometry(0.28, 0.7, 0.3), mat(0x2b2f3a), -0.2, 0.35, 0);
-  add(new THREE.BoxGeometry(0.28, 0.7, 0.3), mat(0x2b2f3a), 0.2, 0.35, 0);
-  add(new THREE.SphereGeometry(0.3, 14, 10), mat(0xffd7b0), 0, 1.7, 0);
-  add(new THREE.BoxGeometry(0.5, 0.1, 0.12), mat(S.trim), 0, 1.78, 0.22);
-  const gun = add(new THREE.BoxGeometry(0.14, 0.16, 0.7), mat(W.pistol.color), 0.3, 1.1, 0.35);
-  let aura = null;
-  if (S.aura) {
-    aura = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.05, 8, 40), new THREE.MeshBasicMaterial({ color: S.aura }));
-    aura.rotation.x = Math.PI / 2; aura.position.y = 0.05; g.add(aura);
-  }
-  if (S.rarity === 'mythic') {
-    const halo = new THREE.Mesh(new THREE.SphereGeometry(1.3, 16, 12), new THREE.MeshBasicMaterial({ color: S.aura, transparent: true, opacity: 0.12, depthWrite: false }));
-    halo.position.y = 1.1; g.add(halo);
-  }
-  return { group: g, gun, aura, yaw: 0, target: null };
-}
+const makeVisual = buildCharacter;
 
 /* ---------- بناء العالم (مرة واحدة) ---------- */
 const canvas = $('c');
@@ -568,6 +548,7 @@ function gameStep(dt) {
   const sp = 7 * (cfg.water && heightAt(cfg, px, pz) < -0.5 ? 0.5 : 1) * dt;
   const model = { x: px, z: pz };
   moveEntity(cfg, gen.obstacles, model, (fx * f + rx * r) * sp, (fz * f + rz * r) * sp);
+  const moved = Math.hypot(model.x - px, model.z - pz);
   px = model.x; pz = model.z;
   if (jumpQ) { if (ponGround) { pvy = 11; ponGround = false; } jumpQ = false; }
   if (reloadQ) { sendMsg({ t: 'reload' }); reloadQ = false; }
@@ -616,6 +597,7 @@ function gameStep(dt) {
     playerVis.group.position.set(px, py, pz);
     playerVis.group.rotation.y = pyaw;
     playerVis.group.visible = me ? (me.a === 1 || me.ir === 0) : true;
+    animateRig(playerVis.rig, { speed: clamp(moved / Math.max(dt, 1e-3) / 7, 0, 1), air: !ponGround }, dt, performance.now() / 1000);
   }
   updateHUD();
 }
@@ -624,12 +606,17 @@ let last = performance.now(), time = 0;
 function loop(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now; time += dt;
+  renderPreview(dt);
   if (scene) {
     if (running) gameStep(dt);
     else { const a = time * 0.08; camera.position.set(Math.cos(a) * 150, 90, Math.sin(a) * 150); camera.lookAt(0, 10, 0); }
     for (const v of visuals.values()) {
       if (!v.target) continue;
+      const ox = v.group.position.x, oz = v.group.position.z;
       v.group.position.lerp(v.target, 0.35);
+      const spd = Math.hypot(v.group.position.x - ox, v.group.position.z - oz) / Math.max(dt, 1e-3) / 7;
+      const air = v.group.position.y > heightAt(cfg, v.group.position.x, v.group.position.z) + 0.3;
+      animateRig(v.rig, { speed: clamp(spd, 0, 1), air }, dt, time);
       v.group.rotation.y = v.yaw;
       if (v.aura) v.aura.rotation.z += dt * 2;
     }
@@ -646,9 +633,42 @@ function loop(now) {
   }
   requestAnimationFrame(loop);
 }
+/* ---------- معاينة الشخصية في القائمة ---------- */
+let prevR = null, prevScene = null, prevCam = null, prevChar = null, prevSkin = '', prevFail = false;
+function initPreview() {
+  try {
+    const cv = $('preview');
+    prevR = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true });
+    prevR.setPixelRatio(Math.min(devicePixelRatio, 2));
+    prevR.setSize(360, 280, false);
+    prevScene = new THREE.Scene();
+    prevScene.add(new THREE.HemisphereLight(0xffffff, 0x445566, 1.4));
+    const d = new THREE.DirectionalLight(0xffffff, 1.5); d.position.set(3, 5, 4); prevScene.add(d);
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(1.1, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x0b1022, transparent: true, opacity: 0.6 }));
+    disc.position.y = 0.01; prevScene.add(disc);
+    prevCam = new THREE.PerspectiveCamera(35, 360 / 280, 0.1, 50);
+    prevCam.position.set(0, 1.9, 6.6); prevCam.lookAt(0, 1.3, 0);
+  } catch (e) { prevFail = true; }
+}
+function renderPreview(dt) {
+  if (prevFail || $('menu').classList.contains('hidden')) return;
+  if (!prevR) initPreview();
+  if (prevFail) return;
+  if (prevSkin !== selSkin) {
+    if (prevChar) prevScene.remove(prevChar.group);
+    prevChar = buildCharacter(selSkin); prevSkin = selSkin;
+    prevScene.add(prevChar.group);
+  }
+  const t = performance.now() / 1000, cyc = t % 4;
+  const air = cyc > 3, ph = cyc - 3;
+  prevChar.group.position.y = air ? Math.sin(Math.PI * ph) * 1.0 : 0;
+  prevChar.group.rotation.y = t * 0.7;
+  animateRig(prevChar.rig, { speed: air ? 0 : 0.6, air }, dt, t);
+  prevR.render(prevScene, prevCam);
+}
 applyLang();
 requestAnimationFrame(loop);
-window.__gr = { get me() { return myData; }, get phase() { return phase; }, get visuals() { return visuals.size; }, connect };
+window.__gr = { get pv() { return playerVis; }, get me() { return myData; }, get phase() { return phase; }, get visuals() { return visuals.size; }, connect };
 </script>
 </body>
 </html>

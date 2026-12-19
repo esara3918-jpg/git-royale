@@ -22,7 +22,7 @@ jobs:
       - name: Prepare static site
         run: |
           mkdir -p site/vendor site/shared
-          cp index.html i18n.js site/
+          cp index.html i18n.js characters.js site/
           cp shared/*.js site/shared/
           cp vendor/three.module.min.js site/vendor/
       - uses: actions/upload-pages-artifact@v3
