@@ -501,7 +501,10 @@ function sfx(f, d, type = 'square', v = 0.04) {
 /* ---------- المؤثرات والواجهة ---------- */
 function spawnTracer(m) {
   const color = W[m.w] ? W[m.w].color : 0xffffff;
-  const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(...m.o), new THREE.Vector3(...m.e)]), new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.9 }));
+  const sv = m.from === myId ? playerVis : visuals.get(m.from);
+  const from = sv ? new THREE.Vector3(sv.group.position.x, sv.group.position.y + 1.3, sv.group.position.z) : new THREE.Vector3(...m.o);
+  if (sv) { const fw = new THREE.Vector3(Math.sin(sv.group.rotation.y), 0, Math.cos(sv.group.rotation.y)); from.addScaledVector(fw, 0.8); }
+  const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints([from, new THREE.Vector3(...m.e)]), new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.9 }));
   scene.add(l);
   tracers.push({ l, t: 0.09 });
   if (m.from === myId) sfx(520, 0.12, 'sawtooth', 0.05);
@@ -602,7 +605,7 @@ function gameStep(dt) {
 
   // إرسال الموقع 10 مرات في الثانية
   sendAcc += dt;
-  if (sendAcc >= 0.1 && !dead) { sendAcc = 0; sendMsg({ t: 'state', x: px, y: py, z: pz, yaw: pyaw, pitch: ppitch }); }
+  if (sendAcc >= 0.05 && !dead) { sendAcc = 0; sendMsg({ t: 'state', x: px, y: py, z: pz, yaw: pyaw, pitch: ppitch }); }
 
   if (playerVis) {
     playerVis.group.position.set(px, py, pz);
@@ -624,7 +627,7 @@ function loop(now) {
     for (const v of visuals.values()) {
       if (!v.target) continue;
       const ox = v.group.position.x, oz = v.group.position.z;
-      v.group.position.lerp(v.target, 0.35);
+      v.group.position.lerp(v.target, 0.6);
       const spd = Math.hypot(v.group.position.x - ox, v.group.position.z - oz) / Math.max(dt, 1e-3) / 7;
       const air = v.group.position.y > heightAt(cfg, v.group.position.x, v.group.position.z) + 0.3;
       animateRig(v.rig, { speed: clamp(spd, 0, 1), air }, dt, time);

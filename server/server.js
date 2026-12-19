@@ -17,7 +17,7 @@ const TICK = 0.05;          // 20 تحديث في الثانية للمحاكا�
 const GRACE = 5;
 const MIN_PLAYERS = 2;     // لا تبدأ الجولة إلا بلاعبين حقيقيين على الأقل
 const BOT_FILL = false;     // لا بوتات: اللعب بين لاعبين فقط            // ثوانٍ حماية في بداية الجولة (بلا ضرر)
-const SNAP_EVERY = 2;       // 10 لقطات في الثانية للعملاء
+const SNAP_EVERY = 1;       // 10 لقطات في الثانية للعملاء
 const NAMES = ['Merge Conflict', 'Force Push', 'Detached HEAD', 'Rebase Ninja', 'Stash Pop', 'Cherry Pick', 'Null Pointer', 'Segfault', 'Hotfix Hero', 'Blame Game', 'Dangling Commit', 'Kernel Panic', 'Bug Hunter', 'Yak Shaver', 'Sudo Chad', 'Off-by-One', 'Race Condition', 'Dev Null', 'Tab vs Space'];
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png' };
@@ -217,8 +217,11 @@ function fire(room, ent, o, d, extraSpread = 0) {
   let best = null, bt = w.range;
   for (const t of room.ents.values()) {
     if (t === ent || !t.alive || !t.inRound) continue;
-    const tt = raySphere(o, dd, [t.x, t.y + 1.1, t.z], 0.85);
-    if (tt > 0 && tt < bt) { bt = tt; best = t; }
+    // ثلاث كرات (قدمان، صدر، رأس) أكبر قليلاً لتعويض التأخر الشبكي
+    for (const [oy, rr] of [[0.5, 0.7], [1.1, 1.0], [1.75, 0.6]]) {
+      const tt = raySphere(o, dd, [t.x, t.y + oy, t.z], rr);
+      if (tt > 0 && tt < bt) { bt = tt; best = t; }
+    }
   }
   const reach = best ? bt : Math.min(w.range, 150);
   const end = [o[0] + dd[0] * reach, o[1] + dd[1] * reach, o[2] + dd[2] * reach];
