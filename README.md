@@ -14,7 +14,7 @@ A multiplayer battle royale that runs in the browser (Three.js), with an iOS bui
 - **Server address:** `wss://git-royale.fly.dev` (paste it into the **Server** field in the menu)
 - **One-click link:** https://esara3918-jpg.github.io/git-royale/?server=wss://git-royale.fly.dev
 
-A round needs 2 players, so ask a friend to join the same world at the same time. Server status: https://git-royale.fly.dev/health (shows `ok` when it is running).
+A round needs 2 players, so ask a friend to join the same world at the same time. Server status: https://git-royale.fly.dev/health (shows `ok · build … · bots=off` when the latest server is running).
 
 ## Run locally
 

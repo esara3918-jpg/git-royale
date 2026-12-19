@@ -26,7 +26,7 @@ const ALLOWED = /^\/(index\.html|i18n\.js|characters\.js|shared\/[\w.-]+|vendor\
 /* ---------- HTTP ---------- */
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://localhost');
-  if (url.pathname === '/health') return res.end('ok');
+  if (url.pathname === '/health') return res.end(`ok · build 2026-12-19-nobots · bots=${BOT_FILL ? 'on' : 'off'} · minPlayers=${MIN_PLAYERS}`);
   if (url.pathname === '/api/rooms') {
     const body = {};
     for (const [id, room] of rooms) body[id] = { players: [...room.ents.values()].filter(e => e.human).length, phase: room.phase };
