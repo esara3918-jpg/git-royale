@@ -2,11 +2,19 @@
 
 A multiplayer battle royale that runs in the browser (Three.js), with an iOS build via Capacitor.
 
-- **Multiplayer:** Node.js + WebSocket server. Each world is a room with up to 40 humans. Bots fill a round to 20 players.
+- **Multiplayer:** Node.js + WebSocket server. Each world is a room with up to 40 players. There are no bots: a round starts when at least 2 real players are in the lobby.
 - **Four worlds:** Crystal Isle, Sandstone Ruins, Frostpeak Summit, Neon Metropolis. Each has its own terrain, sky, fog, and layout, generated from a fixed seed.
 - **Legendary characters:** 8 original characters in five rarity tiers. Legendary and mythic ones glow.
 - **Six languages:** English, Arabic (RTL), French, Spanish, German, Turkish.
 - **Server-authoritative combat:** hits, storm damage, pickups, and eliminations are decided on the server.
+
+## Play
+
+- **Play in the browser:** https://esara3918-jpg.github.io/git-royale/
+- **Server address:** `wss://git-royale.fly.dev` (paste it into the **Server** field in the menu)
+- **One-click link:** https://esara3918-jpg.github.io/git-royale/?server=wss://git-royale.fly.dev
+
+A round needs 2 players, so ask a friend to join the same world at the same time. Server status: https://git-royale.fly.dev/health (shows `ok` when it is running).
 
 ## Run locally
 
@@ -45,3 +53,4 @@ The same server serves the game files and the WebSocket endpoint, so one process
 
 - Movement is trusted from the client (no server-side physics). Fine for friends, not for competitive play.
 - Not implemented yet: building, emotes, a cosmetics shop, accounts, and friends lists.
+- The characters are simple block models built in code, not detailed meshes.
