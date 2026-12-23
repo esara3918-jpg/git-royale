@@ -3,7 +3,7 @@
 A multiplayer battle royale that runs in the browser (Three.js), with an iOS build via Capacitor.
 
 - **Multiplayer:** Node.js + WebSocket server. Each world is a room with up to 40 players. There are no bots: a round starts when at least 2 real players are in the lobby.
-- **Four worlds:** Crystal Isle, Sandstone Ruins, Frostpeak Summit, Neon Metropolis. Each has its own terrain, sky, fog, and layout, generated from a fixed seed.
+- **Five worlds:** Crystal Isle, Sandstone Ruins, Frostpeak Summit, Neon Metropolis, and Galaxy Outpost (low gravity, a galaxy sky, and flying cars). Each has its own terrain, sky, fog, and layout, generated from a fixed seed.
 - **Legendary characters:** 8 original characters in five rarity tiers. Legendary and mythic ones glow.
 - **Six languages:** English, Arabic (RTL), French, Spanish, German, Turkish.
 - **Server-authoritative combat:** hits, storm damage, pickups, and eliminations are decided on the server.
@@ -40,6 +40,8 @@ The same server serves the game files and the WebSocket endpoint, so one process
 | Fire | Left click | FIRE button |
 | Jump | Space | JUMP button |
 | Reload | R | RELOAD button |
+| Enter / exit flying car (Galaxy) | E | ENTER button |
+| Fly up / down in the car | Space / C | JUMP / DOWN buttons |
 
 ## Project layout
 

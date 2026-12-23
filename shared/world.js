@@ -30,6 +30,13 @@ export const WORLDS = {
     cols: { low: 0x1d1433, mid: 0x2a1b4d, high: 0x33205c, peak: 0x3d2a6e }, waterCol: 0, treeLeaf: 0x00e5ff,
     bldg: [0x00e5ff, 0xff3ea5, 0x7c4dff, 0xffd166, 0x06d6a0],
   },
+  galaxy: {
+    id: 'galaxy', seed: 5005, water: false, amp: 1.3, freq: 0.9, grav: 14, jump: 9.5, vehicles: 6,
+    sky: 0x02030a, fogNear: 140, fogFar: 420, hemi: [0x9a8cff, 0x1a1440], sun: 0xcfd8ff,
+    trees: 0, rocks: 140, buildings: 26, emissive: true,
+    cols: { low: 0x3a3560, mid: 0x4b4a8a, high: 0x6a5fb0, peak: 0xb9a9ff }, waterCol: 0, treeLeaf: 0,
+    bldg: [0x7fe7ff, 0xb18cff, 0xff7ad9, 0xffffff, 0x6ef0b5],
+  },
 };
 
 // الجلود: أسماء أصلية وتصنيفات نادرة. الأسطورية والميثيكية تحصل على وهج.
@@ -82,7 +89,7 @@ export function heightAt(cfg, x, z) {
 // يولّد كل ما يحتاجه العالم بشكل حتمي من البذرة: أشجار، صخور، مباني، التقاطات، نقاط انطلاق
 export function generate(cfg) {
   const rng = mulberry32(cfg.seed);
-  const trees = [], rocks = [], buildings = [], pickups = [], spawns = [], obstacles = [];
+  const trees = [], rocks = [], buildings = [], pickups = [], spawns = [], obstacles = [], vehicles = [];
   const minLand = cfg.water ? 1.5 : -999;
   const maxLand = cfg.water ? 11 : 999;
   const place = (n, minH, maxH, fn) => {
@@ -120,7 +127,8 @@ export function generate(cfg) {
     pickups.push({ id: pickups.length, kind, key, x, z, h });
   });
   place(60, cfg.water ? 1.5 : -999, 999, (x, z) => spawns.push({ x, z }));
-  return { trees, rocks, buildings, pickups, spawns, obstacles };
+  place(cfg.vehicles || 0, -999, 999, (x, z, h) => vehicles.push({ id: vehicles.length, x, z, h }));
+  return { trees, rocks, buildings, pickups, spawns, obstacles, vehicles };
 }
 
 export function moveEntity(cfg, obstacles, e, dx, dz) {

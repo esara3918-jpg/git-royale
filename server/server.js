@@ -14,7 +14,7 @@ const TOTAL = 20;           // إجمالي المتسابقين في الجول
 const LOBBY_WAIT = 12;      // ثوانٍ قبل بدء الجولة بعد دخول أول لاعب
 const END_WAIT = 10;        // ثوانٍ عرض نتيجة الجولة
 const TICK = 0.05;          // 20 تحديث في الثانية للمحاكاة
-const GRACE = 5;
+const GRACE = 10;
 const MIN_PLAYERS = 2;     // لا تبدأ الجولة إلا بلاعبين حقيقيين على الأقل
 const BOT_FILL = false;     // لا بوتات: اللعب بين لاعبين فقط            // ثوانٍ حماية في بداية الجولة (بلا ضرر)
 const SNAP_EVERY = 1;       // 10 لقطات في الثانية للعملاء
@@ -50,8 +50,9 @@ let nextId = 1;
 for (const cfg of Object.values(WORLDS)) rooms.set(cfg.id, makeRoom(cfg));
 
 function makeRoom(cfg) {
+  const gen = generate(cfg);
   return {
-    cfg, gen: generate(cfg), ents: new Map(), phase: 'lobby', timer: LOBBY_WAIT,
+    cfg, gen, vehicles: gen.vehicles.map(v => ({ id: v.id, x: v.x, z: v.z, y: v.h + 1.4, yaw: 0, driver: 0, hx: v.x, hz: v.z, hy: v.h + 1.4 })), ents: new Map(), phase: 'lobby', timer: LOBBY_WAIT,
     roundId: 0, taken: new Set(), storm: newStorm(), tickN: 0, grace: 0,
   };
 }
@@ -65,7 +66,7 @@ function newEnt(room, name, skin, human) {
     x: s.x, z: s.z, y: heightAt(room.cfg, s.x, s.z), yaw: Math.random() * 6, pitch: 0.35,
     hp: 100, shield: 0, alive: false, inRound: false,
     weapon: 'pistol', ammo: W.pistol.mag, cool: 0, reloadT: 0, kills: 0,
-    trigger: 0, goal: null, retarget: 0, combat: false,
+    trigger: 0, goal: null, retarget: 0, combat: false, veh: null, lastHit: 0,
   };
 }
 const aliveCount = room => [...room.ents.values()].filter(e => e.inRound && e.alive).length;
@@ -93,10 +94,11 @@ function startRound(room) {
   let k = 0;
   for (const e of room.ents.values()) {
     const s = spawns[k++ % spawns.length];
-    Object.assign(e, { x: s.x, z: s.z, y: heightAt(room.cfg, s.x, s.z), hp: 100, shield: 0, alive: true, inRound: true,
-      weapon: 'pistol', ammo: W.pistol.mag, reloadT: 0, cool: 0, kills: 0, goal: null, trigger: 0 });
+    Object.assign(e, { x: s.x, z: s.z, y: heightAt(room.cfg, s.x, s.z), hp: 100, shield: 50, alive: true, inRound: true, veh: null, lastHit: 0,
+      weapon: 'rifle', ammo: W.rifle.mag, reloadT: 0, cool: 0, kills: 0, goal: null, trigger: 0 });
     spawnMap[e.id] = [s.x, s.z];
   }
+  resetVehicles(room);
   room.phase = 'play';
   room.grace = GRACE;
   broadcast(room, { t: 'start', roundId: room.roundId, spawns: spawnMap });
@@ -106,6 +108,7 @@ function resetLobby(room) {
     if (!e.human) { room.ents.delete(e.id); continue; }
     e.inRound = false; e.alive = false;
   }
+  resetVehicles(room);
   room.phase = 'lobby';
   room.timer = LOBBY_WAIT;
   broadcast(room, { t: 'lobby' });
@@ -133,6 +136,7 @@ function tickRoom(room, dt) {
     for (const e of room.ents.values()) {
       if (!e.inRound || !e.alive) continue;
       e.cool = Math.max(0, e.cool - dt);
+      if (e.hp < 100 && Date.now() - e.lastHit > 6000) e.hp = Math.min(100, e.hp + 2 * dt);
       if (e.reloadT > 0) { e.reloadT -= dt; if (e.reloadT <= 0) { e.reloadT = 0; e.ammo = W[e.weapon].mag; } }
       if (!e.human) { botThink(room, e, dt); botPickup(room, e); }
     }
@@ -150,8 +154,9 @@ function sendSnap(room) {
   const P = PHASES[st.idx];
   const msg = {
     t: 'snap', p: room.phase, r: room.roundId, tm: room.phase === 'lobby' && [...room.ents.values()].filter(e => e.human).length < MIN_PLAYERS ? 0 : +room.timer.toFixed(2), al: aliveCount(room),
+    v: room.vehicles.map(v => [v.id, +v.x.toFixed(2), +v.y.toFixed(2), +v.z.toFixed(2), +v.yaw.toFixed(2), v.driver]),
     st: { cx: st.cx, cz: st.cz, r: st.r, stage: st.stage, tm: +st.timer.toFixed(2), idx: st.idx, w: P ? P.wait : 0, d: P ? P.dur : 0, dps: st.dps },
-    e: [...room.ents.values()].map(e => ({ id: e.id, n: e.name, s: e.skin, h: e.human ? 1 : 0, x: +e.x.toFixed(2), y: +e.y.toFixed(2), z: +e.z.toFixed(2), yaw: +e.yaw.toFixed(2), pitch: +e.pitch.toFixed(2), w: e.weapon, hp: Math.round(e.hp), sh: Math.round(e.shield), a: e.alive ? 1 : 0, ir: e.inRound ? 1 : 0, k: e.kills, am: e.ammo, rl: e.reloadT > 0 ? 1 : 0 })),
+    e: [...room.ents.values()].map(e => ({ id: e.id, n: e.name, s: e.skin, h: e.human ? 1 : 0, x: +e.x.toFixed(2), y: +e.y.toFixed(2), z: +e.z.toFixed(2), yaw: +e.yaw.toFixed(2), pitch: +e.pitch.toFixed(2), w: e.weapon, hp: Math.round(e.hp), sh: Math.round(e.shield), a: e.alive ? 1 : 0, ir: e.inRound ? 1 : 0, vh: e.veh === null ? -1 : e.veh, k: e.kills, am: e.ammo, rl: e.reloadT > 0 ? 1 : 0 })),
   };
   broadcast(room, msg);
 }
@@ -191,11 +196,13 @@ function stormDamage(room, dt) {
 /* ---------- القتال ---------- */
 function applyDamage(room, target, amt, src, quiet = false) {
   if (!target.alive || room.grace > 0) return;
-  let a = amt;
+  let a = src ? amt * 0.7 : amt * 0.5;   // لعبة أسهل: ضرر أقل من اللاعبين ومن العاصفة
+  target.lastHit = Date.now();
   if (target.shield > 0) { const s = Math.min(target.shield, a); target.shield -= s; a -= s; }
   target.hp -= a;
   if (target.hp <= 0) {
     target.hp = 0; target.alive = false;
+    if (target.veh !== null) freeVehicle(room, room.vehicles[target.veh]);
     if (src && src !== target) src.kills++;
     broadcast(room, {
       t: 'elim', victim: target.id, victimName: target.name,
@@ -219,7 +226,7 @@ function fire(room, ent, o, d, extraSpread = 0) {
     if (t === ent || !t.alive || !t.inRound) continue;
     // ثلاث كرات (قدمان، صدر، رأس) أكبر قليلاً لتعويض التأخر الشبكي
     for (const [oy, rr] of [[0.5, 0.7], [1.1, 1.0], [1.75, 0.6]]) {
-      const tt = raySphere(o, dd, [t.x, t.y + oy, t.z], rr);
+      const tt = rayHit(o, dd, [t.x, t.y + oy, t.z], rr);
       if (tt > 0 && tt < bt) { bt = tt; best = t; }
     }
   }
@@ -301,6 +308,22 @@ function nearestPickup(room, f, kind, range) {
   }
   return best;
 }
+function freeVehicle(room, veh, notify = true) {
+  if (!veh || !veh.driver) return;
+  const d = room.ents.get(veh.driver);
+  veh.driver = 0;
+  if (d) { d.veh = null; if (notify && d.ws) send(d.ws, { t: 'exit' }); }
+}
+function resetVehicles(room) {
+  for (const v of room.vehicles) { freeVehicle(room, v); v.x = v.hx; v.z = v.hz; v.y = v.hy; v.yaw = 0; }
+}
+function rayHit(o, d, c, r) {   // مع مساعدة تصويب بسيطة: يتسع القطر مع المسافة
+  const ox = c[0] - o[0], oy = c[1] - o[1], oz = c[2] - o[2];
+  const t = ox * d[0] + oy * d[1] + oz * d[2];
+  if (t <= 0) return -1;
+  const px = ox - d[0] * t, py = oy - d[1] * t, pz = oz - d[2] * t;
+  return Math.hypot(px, py, pz) < r + t * 0.04 ? t : -1;
+}
 function shuffle(a) {
   for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
   return a;
@@ -326,6 +349,7 @@ wss.on('connection', ws => {
         e.z = Math.max(-200, Math.min(200, m.z));
         e.y = Math.max(-50, Math.min(200, m.y));
         e.yaw = m.yaw; e.pitch = Math.max(-0.1, Math.min(1.1, m.pitch));
+        if (e.veh !== null) { const v = room.vehicles[e.veh]; v.x = e.x; v.y = e.y; v.z = e.z; v.yaw = e.yaw; e.y = e.y - 0.6; }
         break;
       }
       case 'shot': {
@@ -336,6 +360,15 @@ wss.on('connection', ws => {
         fire(room, e, o, d, 0);
         break;
       }
+      case 'enter': {
+        if (e.veh !== null || !room.vehicles.length || room.phase === 'end' || (e.inRound && !e.alive)) return;
+        const v = room.vehicles[Number(m.id)];
+        if (!v || v.driver || Math.hypot(v.x - e.x, v.z - e.z) > 5) return;
+        v.driver = e.id; e.veh = v.id;
+        send(ws, { t: 'enter', id: v.id });
+        break;
+      }
+      case 'exit': if (e.veh !== null) freeVehicle(room, room.vehicles[e.veh]); break;
       case 'reload': if (room.phase === 'play' && e.alive) startReload(e); break;
       case 'pickup': {
         if (room.phase !== 'play' || !e.alive || !e.inRound) return;
@@ -349,6 +382,7 @@ wss.on('connection', ws => {
   });
   ws.on('close', () => {
     if (!ws.room || !ws.ent) return;
+    if (ws.ent.veh !== null) freeVehicle(ws.room, ws.room.vehicles[ws.ent.veh], false);
     ws.room.ents.delete(ws.ent.id);
     if (ws.room.phase === 'play') checkWin(ws.room);
   });
